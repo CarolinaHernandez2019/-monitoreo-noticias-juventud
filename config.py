@@ -1,23 +1,22 @@
 # Configuración del scraper de noticias
 
-# Términos de búsqueda relacionados con JUVENTUD (filtro obligatorio)
+# Términos de búsqueda relacionados con JUVENTUD y ADOLESCENCIA (filtro obligatorio)
+# La búsqueda es por subcadena: "joven" captura "joven", "jovenes", etc.
+# Se incluyen variantes con y sin tilde
 TERMINOS_JUVENTUD = [
     "juventud",
     "jóvenes",
     "jovenes",
-    "adolescentes",
+    "joven",
+    "juvenil",
+    "adolescente",
     "adolescencia",
     "menor de edad",
     "menores de edad",
     "pandillas",
     "idipron",
     "plataformas juveniles",
-    "primera infancia",
-    "niños",
-    "niñas",
-    "infancia",
-    "juvenil",
-    "juveniles",
+    "colj",
     "estudiantes",
     "colegios",
     "escolar",
