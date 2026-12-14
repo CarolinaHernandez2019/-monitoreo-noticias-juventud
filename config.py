@@ -86,10 +86,42 @@ PATRONES_EXCLUSION = [
     "estudiantes de la plata",
 ]
 
-# Ciudades de Colombia para clasificación
+# Ciudades de Colombia para clasificación.
+# Se buscan como palabra completa: "cali" ya no aparece dentro de
+# "localización" ni "califica". El orden importa, porque gana la primera
+# coincidencia: las localidades de Bogotá van antes que los departamentos
+# para que "Ciudad Bolívar" no quede como Cartagena.
 CIUDADES_COLOMBIA = {
     "bogotá": "Bogotá",
     "bogota": "Bogotá",
+    # Localidades y lugares de Bogotá. Suba y Kennedy van como frase
+    # porque solos son un verbo y un apellido.
+    "usaquén": "Bogotá",
+    "usaquen": "Bogotá",
+    "chapinero": "Bogotá",
+    "usme": "Bogotá",
+    "tunjuelito": "Bogotá",
+    "bosa": "Bogotá",
+    "localidad de kennedy": "Bogotá",
+    "fontibón": "Bogotá",
+    "fontibon": "Bogotá",
+    "engativá": "Bogotá",
+    "engativa": "Bogotá",
+    "localidad de suba": "Bogotá",
+    "barrios unidos": "Bogotá",
+    "teusaquillo": "Bogotá",
+    "los mártires": "Bogotá",
+    "los martires": "Bogotá",
+    "puente aranda": "Bogotá",
+    "la candelaria": "Bogotá",
+    "rafael uribe uribe": "Bogotá",
+    "ciudad bolívar": "Bogotá",
+    "ciudad bolivar": "Bogotá",
+    "sumapaz": "Bogotá",
+    "transmilenio": "Bogotá",
+    "plaza de bolívar": "Bogotá",
+    "plaza de bolivar": "Bogotá",
+    "universidad distrital": "Bogotá",
     "medellín": "Medellín",
     "medellin": "Medellín",
     "cali": "Cali",
@@ -143,7 +175,9 @@ CIUDADES_COLOMBIA = {
     "caqueta": "Florencia",
     "casanare": "Yopal",
     "cauca": "Popayán",
-    "cesar": "Valledupar",
+    # "cesar" solo es un verbo y un nombre; el departamento va como frase
+    "del cesar": "Valledupar",
+    "en el cesar": "Valledupar",
     "chocó": "Quibdó",
     "choco": "Quibdó",
     "córdoba": "Montería",
@@ -156,7 +190,9 @@ CIUDADES_COLOMBIA = {
     "la guajira": "Riohacha",
     "guajira": "Riohacha",
     "magdalena": "Santa Marta",
-    "meta": "Villavicencio",
+    # "meta" sola es "la meta" o la empresa Meta; el departamento va como frase
+    "del meta": "Villavicencio",
+    "en el meta": "Villavicencio",
     "nariño": "Pasto",
     "narino": "Pasto",
     "norte de santander": "Cúcuta",
@@ -173,6 +209,56 @@ CIUDADES_COLOMBIA = {
     "vichada": "Puerto Carreño",
     "san josé del guaviare": "San José del Guaviare",
     "san jose del guaviare": "San José del Guaviare",
+}
+
+# Gentilicios colombianos. Se buscan como inicio de palabra, así una raíz
+# cubre masculino, femenino y plural ("bogotan" encuentra "bogotanos").
+# Quedan por fuera los que se comparten con otros países, como cordobés
+# (Argentina), sucreño (Bolivia), araucano (Chile) o capitalino (México).
+GENTILICIOS_COLOMBIA = {
+    "colombian": "Colombia",
+    "bogotan": "Bogotá",
+    "cundinamarqu": "Bogotá",
+    "paisa": "Medellín",
+    "antioqueñ": "Medellín",
+    "medellinens": "Medellín",
+    "caleñ": "Cali",
+    "vallecaucan": "Cali",
+    "barranquiller": "Barranquilla",
+    "cartagener": "Cartagena",
+    "samario": "Santa Marta",
+    "samaria": "Santa Marta",
+    "cucuteñ": "Cúcuta",
+    "bumangu": "Bucaramanga",
+    "santandere": "Bucaramanga",
+    "boyacens": "Tunja",
+    "tolimens": "Ibagué",
+    "ibaguereñ": "Ibagué",
+    "huilens": "Neiva",
+    "opita": "Neiva",
+    "caucan": "Popayán",
+    "payanes": "Popayán",
+    "nariñens": "Pasto",
+    "pastus": "Pasto",
+    "chocoan": "Quibdó",
+    "pereiran": "Pereira",
+    "risaraldens": "Pereira",
+    "manizaleñ": "Manizales",
+    "caldens": "Manizales",
+    "quindian": "Armenia",
+    "monterian": "Montería",
+    "guajir": "Riohacha",
+    "casanareñ": "Yopal",
+    "putumayens": "Mocoa",
+    "caqueteñ": "Florencia",
+    "metens": "Villavicencio",
+    "sanandresan": "San Andrés",
+}
+
+# Medios que publican noticias de varios países en el mismo sitio. De estos
+# dominios solo entran los enlaces de la sección de Colombia.
+SECCION_COLOMBIA_POR_DOMINIO = {
+    "infobae.com": "/colombia/",
 }
 
 # Fuentes de noticias
@@ -301,35 +387,42 @@ CATEGORIAS = {
 }
 
 
-# Palabras que indican que la noticia NO es de Colombia (filtro geográfico)
+# Palabras que indican que la noticia NO es de Colombia (filtro geográfico).
+# Se buscan como inicio de palabra: "mexican" encuentra "mexicanos", pero
+# "irán" ya no aparece dentro de "definirán" ni "usa" dentro de "causas".
+# Se quitaron términos que también son lugares o palabras de Colombia:
+# "usa" (verbo), "santiago" (nombre y Santiago de Cali), "caracas" (avenida
+# en Bogotá), "la paz" (barrio de Bogotá y "la paz total") y "florida"
+# (municipio del Valle). Esos países se siguen detectando por su nombre y
+# su gentilicio.
 PAISES_EXCLUIDOS = [
     # Anglófonos
     "londres", "london", "reino unido", "británic",
     "estados unidos", "estadounidense", "norteamerican",
-    "nueva york", "washington", "miami", "california", "texas", "florida", "georgia",
-    "ee. uu.", "eeuu", "usa",
+    "nueva york", "washington", "miami", "california", "texas", "georgia",
+    "ee. uu.", "eeuu",
     "australia", "australian", "canadá", "canadiense",
     # Latinoamérica (excepto Colombia)
     "argentina", "argentin",
     "méxico", "mexico", "mexican",
-    "chile", "chilen", "santiago",
+    "chile", "chilen",
     "perú", "peru", "peruan", "limeñ",
     "brasil", "brasileñ", "brasilero", "brasilera",
-    "venezuela", "venezolan", "caracas", "chavista",
+    "venezuela", "venezolan", "chavista",
     "ecuador", "ecuatorian", "quito", "guayaquil",
-    "bolivia", "bolivian", "la paz",
+    "bolivia", "bolivian",
     "paraguay", "paraguayo", "paraguaya", "asunción",
     "uruguay", "uruguayo", "uruguaya", "montevideo",
     # Europa
     "españa", "español", "española",
     "francia", "francés", "frances", "francesa", "parís", "paris",
     "alemania", "alemán", "aleman", "alemana", "berlín",
-    "italia", "italian", "roma",
+    "italia", "italian",
     "rusia", "ruso", "rusa", "moscú",
     # Asia
-    "china", "chino", "china", "beijing", "pekín",
+    "china", "chino", "beijing", "pekín",
     "japón", "japonés", "japones", "japonesa", "tokio",
-    "india", "indio", "india",
+    "indio",
     "irán", "iran", "iraní", "irani",
     # Medio Oriente y África
     "israel", "israelí", "israeli", "gaza", "palestin",
@@ -344,10 +437,12 @@ PAISES_EXCLUIDOS = [
     "valencia cf",
 ]
 
-# Términos que deben buscarse como palabra completa para evitar
-# colisiones con nombres colombianos (ej: "lima" dentro de "Tolima").
+# Términos que deben buscarse como palabra completa, porque como inicio de
+# palabra chocan con otras ("india" con "Cartagena de Indias", "lima" con
+# "limar"). "roma" salió porque Roma es un barrio de Kennedy; Italia se
+# sigue detectando por "italia" e "italian".
 PAISES_EXCLUIDOS_EXACTOS = [
-    "lima", "roma", "chile", "india", "la paz",
+    "lima", "india",
 ]
 
 # Ruta del archivo Excel
