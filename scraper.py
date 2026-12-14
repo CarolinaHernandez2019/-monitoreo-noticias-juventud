@@ -19,8 +19,9 @@ from bs4 import BeautifulSoup
 import json
 
 from config import (CATEGORIAS, CIUDADES_COLOMBIA, CONTEXTO_JUVENTUD, CSV_PATH,
-                    EXCEL_PATH, FUENTES, HEADERS, PAISES_EXCLUIDOS,
-                    PAISES_EXCLUIDOS_EXACTOS, PATRONES_EXCLUSION,
+                    EXCEL_PATH, FUENTES, GENTILICIOS_COLOMBIA, HEADERS,
+                    PAISES_EXCLUIDOS, PAISES_EXCLUIDOS_EXACTOS,
+                    PATRONES_EXCLUSION, SECCION_COLOMBIA_POR_DOMINIO,
                     TERMINOS_AMBIGUOS, TERMINOS_JUVENTUD)
 
 
@@ -109,14 +110,18 @@ def detectar_ciudad(texto: str) -> str:
         return "Sin identificar"
     texto_lower = texto.lower()
 
-    # Buscar ciudades en orden de especificidad (más específicas primero)
+    # Primero los lugares, como palabra completa y en el orden de config.py
     for ciudad_key, ciudad_nombre in CIUDADES_COLOMBIA.items():
-        if ciudad_key in texto_lower:
-            if ciudad_nombre != "Colombia":  # Retornar ciudad específica primero
-                return ciudad_nombre
+        if ciudad_nombre != "Colombia" and contiene_frase(texto_lower, ciudad_key):
+            return ciudad_nombre
 
-    # Si solo encontró "colombia" o nada específico
-    if "colombia" in texto_lower:
+    # Luego los gentilicios ("caleños" cuenta como Cali)
+    for raiz, ciudad_nombre in GENTILICIOS_COLOMBIA.items():
+        if ciudad_nombre != "Colombia" and empieza_palabra(texto_lower, raiz):
+            return ciudad_nombre
+
+    # Si solo dice Colombia o colombiano, sin una ciudad
+    if contiene_frase(texto_lower, "colombia") or empieza_palabra(texto_lower, "colombian"):
         return "Colombia"
 
     return "Sin identificar"
@@ -138,6 +143,28 @@ def contiene_frase(texto: str, termino: str) -> bool:
     return re.search(patron, texto.lower()) is not None
 
 
+def empieza_palabra(texto: str, termino: str) -> bool:
+    """Busca el término al inicio de una palabra. Sirve para raíces de
+    gentilicios: "mexican" encuentra "mexicanos", pero "irán" no aparece
+    dentro de "definirán".
+    """
+    if not texto or not termino:
+        return False
+    patron = rf'(?<!\w){re.escape(termino.lower())}'
+    return re.search(patron, texto.lower()) is not None
+
+
+def esta_fuera_de_seccion_colombia(url: str) -> bool:
+    """En medios con noticias de varios países (Infobae), indica si el
+    enlace está por fuera de la sección de Colombia.
+    """
+    url_lower = (url or "").lower()
+    for dominio, seccion in SECCION_COLOMBIA_POR_DOMINIO.items():
+        if dominio in url_lower and f"{dominio}{seccion}" not in url_lower:
+            return True
+    return False
+
+
 def obtener_resumen(texto: str, max_chars: int = 250) -> str:
     """Extrae los primeros caracteres del texto como resumen."""
     texto = limpiar_texto(texto)
@@ -153,35 +180,48 @@ def es_noticia_colombia(texto: str, url: str = "") -> bool:
     if not texto:
         return False
     texto_lower = texto.lower()
-    url_lower = url.lower()
+    url_lower = (url or "").lower()
 
-    # Verificar si menciona algún país/ciudad excluida (subcadena para capturar gentilicios)
+    # En Infobae solo entran las notas de la sección de Colombia; las de
+    # México, Perú, Argentina o Estados Unidos se descartan sin leer el texto.
+    if esta_fuera_de_seccion_colombia(url_lower):
+        return False
+
+    # País, ciudad o gentilicio extranjero, como inicio de palabra o, para
+    # los términos cortos, como palabra completa.
     menciona_extranjero = (
-        any(pais in texto_lower for pais in PAISES_EXCLUIDOS)
+        any(empieza_palabra(texto_lower, pais) for pais in PAISES_EXCLUIDOS)
         or any(contiene_frase(texto_lower, pais) for pais in PAISES_EXCLUIDOS_EXACTOS)
     )
 
-    # Señales de foco colombiano
-    ciudades_colombianas_especificas = [
-        ciudad for ciudad, nombre in CIUDADES_COLOMBIA.items() if nombre != "Colombia"
-    ]
-    menciona_ciudad_colombiana = any(ciudad in texto_lower for ciudad in ciudades_colombianas_especificas)
-    menciona_colombia = "colombia" in texto_lower
+    # Señales de foco colombiano: un lugar como palabra completa (incluye
+    # "Colombia") o un gentilicio ("bogotanos", "colombiana", "paisa").
+    menciona_lugar_colombiano = any(
+        contiene_frase(texto_lower, lugar) for lugar in CIUDADES_COLOMBIA
+    )
+    menciona_gentilicio = any(
+        empieza_palabra(texto_lower, raiz) for raiz in GENTILICIOS_COLOMBIA
+    )
     es_fuente_institucional = any(
         dominio in url_lower for dominio in (".gov.co", ".edu.co", ".org.co")
     )
+    # La sección /colombia/ del enlace (Infobae, El Espectador) es una
+    # decisión editorial del medio. Rutas genéricas como /nacion no cuentan.
+    es_seccion_colombia = "/colombia/" in url_lower
 
     # Una referencia extranjera descarta la noticia, aunque se publique
     # en un medio colombiano o también mencione una ciudad del país.
+    # Así quedan por fuera las de colombianos en el exterior.
     if menciona_extranjero:
         return False
 
     # Las fuentes institucionales colombianas tienen contexto nacional por
     # definición; las fuentes comerciales necesitan una señal territorial.
     return (
-        menciona_ciudad_colombiana
-        or menciona_colombia
+        menciona_lugar_colombiano
+        or menciona_gentilicio
         or es_fuente_institucional
+        or es_seccion_colombia
     )
 
 
@@ -472,10 +512,13 @@ def scrape_pulzo() -> list[dict]:
 def scrape_infobae() -> list[dict]:
     """Scraper para Infobae Colombia.
     Infobae es una SPA que carga contenido por JavaScript.
-    Se usa el feed RSS que tiene ~100 artículos recientes con títulos limpios.
+    Se usa el feed RSS de la sección Colombia, con ~100 artículos recientes.
+    El feed general mezcla todos los países: en diciembre de 2026 solo 6 de
+    cada 100 notas eran de Colombia, y de ahí salían noticias de México,
+    Perú o Argentina.
     """
     noticias = []
-    url_rss = "https://www.infobae.com/arc/outboundfeeds/rss/"
+    url_rss = "https://www.infobae.com/arc/outboundfeeds/rss/category/colombia/"
 
     response = hacer_request(url_rss)
     if not response:
@@ -823,10 +866,12 @@ def scrape_rss_wordpress(url_feed: str, nombre_fuente: str) -> list[dict]:
             href = link_tag.get_text(strip=True) if link_tag else ''
             resumen = ''
             if desc_tag:
-                # Limpiar HTML del resumen RSS
+                # Limpiar HTML del resumen RSS. El separador " " evita que
+                # los párrafos queden pegados ("colombiael artículo") y que
+                # el filtro geográfico no reconozca el lugar.
                 desc_html = desc_tag.get_text(strip=True)
                 desc_soup = BeautifulSoup(desc_html, 'lxml')
-                resumen = desc_soup.get_text(strip=True)
+                resumen = desc_soup.get_text(" ", strip=True)
 
             if not titulo or not href:
                 continue
